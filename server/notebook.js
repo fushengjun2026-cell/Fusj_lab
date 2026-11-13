@@ -152,7 +152,12 @@ export class NotebookService {
         return json(this.usage.requestRefresh());
       }
       if (path === '/api/codex-usage/refresh/claim' && request.method === 'POST') {
-        await this.authorizeUsageSync(request); return json(this.usage.claimRefresh());
+        await this.authorizeUsageSync(request);
+        const value = request.body ? await body(request) : {};
+        return json(await this.usage.waitForRefresh(value.waitSeconds ?? 0));
+      }
+      if (path === '/api/codex-usage/refresh/progress' && request.method === 'PUT') {
+        await this.authorizeUsageSync(request); return json(this.usage.progressRefresh(await body(request)));
       }
       if (path === '/api/codex-usage/refresh/complete' && request.method === 'PUT') {
         await this.authorizeUsageSync(request); return json(this.usage.completeRefresh(await body(request)));

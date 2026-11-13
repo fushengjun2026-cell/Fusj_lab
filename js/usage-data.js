@@ -67,3 +67,23 @@ export function quotaView(window, now = Date.now()) {
   const expired = window.resetsAt != null && window.resetsAt * 1000 <= now;
   return { remaining: expired || window.usedPercent == null ? null : Math.max(0, Math.min(100, 100 - window.usedPercent)), expired };
 }
+
+// Dates are the source's calendar dates. UTC arithmetic avoids local DST shifts.
+export function weeklyUsage(daily = []) {
+  if (!daily.length) return [];
+  const records = new Map(daily.map(row => [row.date, row.tokens]));
+  const dates = [...records.keys()].sort();
+  const first = new Date(dates[0] + 'T00:00:00Z');
+  first.setUTCDate(first.getUTCDate() - (first.getUTCDay() + 6) % 7);
+  const add = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
+  const weeks = [];
+  for (let date = first.toISOString().slice(0, 10); date <= dates.at(-1); date = add(date, 7)) {
+    const rows = Array.from({ length: 7 }, (_, index) => {
+      const day = add(date, index);
+      return { date: day, tokens: records.get(day) ?? null };
+    });
+    const available = rows.filter(row => row.tokens != null);
+    weeks.push({ date, endDate: add(date, 6), tokens: available.length ? available.reduce((sum, row) => sum + row.tokens, 0) : null, recordedDays: available.length, daily: rows });
+  }
+  return weeks;
+}

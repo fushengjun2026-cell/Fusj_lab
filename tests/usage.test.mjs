@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp, readFile, writeFile, stat, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { normalizeUsage, usageFromCodex, quotaView, mergeUsageActivity } from '../js/usage-data.js';
+import { normalizeUsage, usageFromCodex, quotaView, mergeUsageActivity, weeklyUsage } from '../js/usage-data.js';
 import { UsageCache, processRefresh, readUsage, readUsageResult } from '../tools/codex-usage-sync.mjs';
 import { NotebookService } from '../server/notebook.js';
 
@@ -222,4 +222,107 @@ test('Public refresh has a bounded request rate and active requests do not consu
   assert(await f.login(), 'public refresh requests must not consume Note login attempts');
   f.advance(60001);
   assert.equal((await f.call('codex-usage/refresh', 'POST')).status, 200);
+});
+
+test('Weekly totals start on Monday, retain missing days and distinguish a real zero from an unknown week', () => {
+  const daily = [{ date: '2026-11-16', tokens: 0 }, { date: '2026-11-03', tokens: null }, { date: '2026-11-02', tokens: 20000 }, { date: '2026-11-01', tokens: 100000000 }];
+  const original = structuredClone(daily), weeks = weeklyUsage(daily);
+  assert.deepEqual(weeks.map(({ date, endDate, tokens, recordedDays }) => ({ date, endDate, tokens, recordedDays })), [
+    { date: '2026-10-26', endDate: '2026-11-01', tokens: 100000000, recordedDays: 1 },
+    { date: '2026-11-02', endDate: '2026-11-08', tokens: 20000, recordedDays: 1 },
+    { date: '2026-11-09', endDate: '2026-11-15', tokens: null, recordedDays: 0 },
+    { date: '2026-11-16', endDate: '2026-11-22', tokens: 0, recordedDays: 1 }
+  ]);
+  assert.equal(weeks[1].daily[1].tokens, null);
+  assert.equal(weeks[1].daily[6].date, '2026-11-08');
+  assert.deepEqual(daily, original);
+  assert.deepEqual(weeklyUsage(), []);
+});
+
+test('Weekly aggregation handles year boundaries, leap days and a complete seven-day total', () => {
+  const year = weeklyUsage([{ date: '2026-12-31', tokens: 3 }, { date: '2027-01-03', tokens: 7 }, { date: '2027-01-04', tokens: 11 }]);
+  assert.equal(year[0].date, '2026-12-28'); assert.equal(year[0].tokens, 10);
+  assert.equal(year[1].date, '2027-01-04'); assert.equal(year[1].tokens, 11);
+  const leap = weeklyUsage(Array.from({ length: 7 }, (_, index) => ({ date: new Date(Date.parse('2024-02-26') + index * 86400000).toISOString().slice(0, 10), tokens: index })));
+  assert.equal(leap.length, 1); assert.equal(leap[0].endDate, '2024-03-03'); assert.equal(leap[0].recordedDays, 7); assert.equal(leap[0].tokens, 21);
+});
+
+test('A manual click wakes authenticated waiting readers immediately and only one can claim it', async () => {
+  const f = fixture(), token = f.env.USAGE_SYNC_TOKEN;
+  assert.equal((await f.call('codex-usage/refresh/claim', 'POST', { waitSeconds: 20 })).status, 401);
+  assert.equal((await f.call('codex-usage/refresh/claim', 'POST', { waitSeconds: 21 }, token)).status, 400);
+  const waiting = [f.call('codex-usage/refresh/claim', 'POST', { waitSeconds: 1 }, token), f.call('codex-usage/refresh/claim', 'POST', { waitSeconds: 1 }, token)];
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const started = Date.now();
+  const created = await (await f.call('codex-usage/refresh', 'POST')).json();
+  const replies = await Promise.all(waiting.map(async response => (await response).json()));
+  assert(Date.now() - started < 700, 'the click must wake the reader before the wait timeout');
+  const claimed = replies.filter(reply => reply.request);
+  assert.equal(claimed.length, 1); assert.equal(claimed[0].request.id, created.refresh.id);
+  assert.equal((await (await f.call('codex-usage')).json()).refresh.lease, undefined);
+});
+
+test('Early results update the dashboard during a refresh; forged, finished and expired progress cannot change it', async () => {
+  const f = fixture(), token = f.env.USAGE_SYNC_TOKEN;
+  await f.call('codex-usage/sync', 'PUT', sample(f.now), token);
+  const before = (await (await f.call('codex-usage')).json()).snapshot;
+  await f.call('codex-usage/refresh', 'POST');
+  const { request } = await (await f.call('codex-usage/refresh/claim', 'POST', {}, token)).json();
+  f.advance(1000);
+  const rates = sample(f.now); rates.activity = null; rates.limits[0].primary.usedPercent = 14;
+  const progress = { ...request, section: 'limits', snapshot: rates };
+  assert.equal((await f.call('codex-usage/refresh/progress', 'PUT', progress)).status, 401);
+  assert.equal((await f.call('codex-usage/refresh/progress', 'PUT', { ...progress, lease: 'forged' }, token)).status, 409);
+  assert.equal((await f.call('codex-usage/refresh/progress', 'PUT', progress, token)).status, 200);
+  const early = await (await f.call('codex-usage')).json();
+  assert.equal(early.refresh.status, 'running'); assert.deepEqual(early.refresh.updatedSections, ['limits']);
+  assert.equal(early.snapshot.limits[0].primary.usedPercent, 14);
+  assert.deepEqual(early.snapshot.activity, before.activity);
+  await f.call('codex-usage/refresh/complete', 'PUT', { ...request, status: 'partial', snapshot: rates }, token);
+  const completed = await (await f.call('codex-usage')).json();
+  assert.equal((await f.call('codex-usage/refresh/progress', 'PUT', progress, token)).status, 409);
+  assert.deepEqual((await (await f.call('codex-usage')).json()).snapshot, completed.snapshot);
+  await f.call('codex-usage/refresh', 'POST');
+  const next = await (await f.call('codex-usage/refresh/claim', 'POST', {}, token)).json();
+  f.advance(120001);
+  assert.equal((await f.call('codex-usage/refresh/progress', 'PUT', { ...progress, ...next.request, snapshot: sample(f.now) }, token)).status, 409);
+  assert.deepEqual((await (await f.call('codex-usage')).json()).snapshot, completed.snapshot);
+});
+
+test('Account reads publish the faster section before the slower one, without relabelling old data or reading twice', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'fusj-usage-progress-'));
+  try {
+    const script = join(folder, 'codex.mjs'), log = join(folder, 'methods.log');
+    const mock = async (ratesDelay, dailyDelay, ratesFail = false) => writeFile(script, `#!${process.execPath}\nimport {createInterface} from 'node:readline';\nimport {appendFileSync} from 'node:fs';\nfor await(const line of createInterface({input:process.stdin})){\n const request=JSON.parse(line);\n if(request.id==null)continue;\n appendFileSync(${JSON.stringify(log)},request.method+'\\n');\n const rates=request.method==='account/rateLimits/read', daily=request.method==='account/usage/read';\n const result=rates?{rateLimits:{limitId:'codex',primary:{usedPercent:18}}}:daily?{summary:{lifetimeTokens:50000},dailyUsageBuckets:[{startDate:'2026-11-02',tokens:25000}]}:{};\n setTimeout(()=>process.stdout.write(JSON.stringify({id:request.id,...(rates&&${ratesFail}?{error:{code:-32603}}:{result})})+'\\n'),rates?${ratesDelay}:daily?${dailyDelay}:0);\n}\n`, { mode: 0o700 });
+    const previous = normalizeUsage(sample(Date.now() - 3600000));
+    await mock(10, 250);
+    const early = [];
+    let complete = false;
+    const result = await readUsageResult(script, { previous, onProgress(update) {
+      assert.equal(complete, false); early.push(update);
+      assert.equal(update.section, 'limits'); assert.equal(update.snapshot.limits[0].primary.usedPercent, 18);
+      assert.equal(update.snapshot.activity.dailySampledAt, previous.activity.dailySampledAt);
+    } });
+    complete = true;
+    assert.equal(early.length, 1); assert.equal(result.status, 'success');
+    assert(Date.parse(result.snapshot.activity.dailySampledAt) > Date.parse(result.snapshot.limitsSampledAt));
+    assert(result.timings.activityMs > result.timings.ratesMs);
+    let release;
+    const readWithoutProgressReceipt = readUsageResult(script, { previous, onProgress() { return new Promise(resolve => { release = resolve; }); } });
+    let timer;
+    try {
+      const completed = await Promise.race([readWithoutProgressReceipt, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('slow progress upload blocked completion')), 2500); })]);
+      assert.equal(completed.status, 'success'); assert.equal(typeof release, 'function');
+    } finally { clearTimeout(timer); release?.(); }
+    await mock(250, 10, true);
+    const reverse = [];
+    const partial = await readUsageResult(script, { previous, onProgress(update) { reverse.push(update); throw new Error('upload interrupted'); } });
+    assert.equal(reverse.length, 1); assert.equal(reverse[0].section, 'daily');
+    assert.equal(reverse[0].snapshot.limitsSampledAt, previous.limitsSampledAt);
+    assert.equal(partial.status, 'partial'); assert.equal(partial.reason, 'rates');
+    assert.equal(partial.snapshot.activity.daily.at(-1).tokens, 25000);
+    const methods = (await readFile(log, 'utf8')).trim().split('\n');
+    assert.equal(methods.filter(method => method === 'account/usage/read').length, 3);
+    assert.equal(methods.filter(method => method === 'account/rateLimits/read').length, 3);
+  } finally { await rm(folder, { recursive: true, force: true }); }
 });

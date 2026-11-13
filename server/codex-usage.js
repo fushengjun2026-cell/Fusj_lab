@@ -4,6 +4,7 @@ import { NotesError } from '../js/notes-document.js';
 export class CodexUsage {
   constructor(storage, now = Date.now) {
     this.storage = storage; this.sql = storage.sql; this.now = now;
+    this.waiters = new Set();
     this.sql.exec('CREATE TABLE IF NOT EXISTS codex_usage (id INTEGER PRIMARY KEY, document TEXT NOT NULL, received_at TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS codex_usage_control (id INTEGER PRIMARY KEY, document TEXT NOT NULL)');
   }
@@ -47,7 +48,7 @@ export class CodexUsage {
     this.sql.exec('INSERT INTO codex_usage_control (id, document) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET document = excluded.document', JSON.stringify(control));
   }
   requestRefresh() {
-    return this.storage.transactionSync(() => {
+    const result = this.storage.transactionSync(() => {
       const control = this.control();
       if (!['pending', 'running'].includes(control.refresh?.status)) {
         const window = control.refreshWindow;
@@ -60,6 +61,20 @@ export class CodexUsage {
       const { lease, ...refresh } = control.refresh;
       return { refresh, agentSeenAt: control.agentSeenAt };
     });
+    // Wake the waiting computer as soon as a manual request is committed.
+    if (result.refresh.status === 'pending') for (const wake of this.waiters) wake();
+    return result;
+  }
+  async waitForRefresh(waitSeconds = 0) {
+    if (!Number.isInteger(waitSeconds) || waitSeconds < 0 || waitSeconds > 20) throw new NotesError('等待时间不正确。', 'format');
+    const claim = this.claimRefresh();
+    if (claim.request || !waitSeconds) return claim;
+    await new Promise(resolve => {
+      const wake = () => { clearTimeout(timer); this.waiters.delete(wake); resolve(); };
+      const timer = setTimeout(wake, waitSeconds * 1000);
+      this.waiters.add(wake);
+    });
+    return this.claimRefresh();
   }
   claimRefresh() {
     return this.storage.transactionSync(() => {
@@ -88,6 +103,18 @@ export class CodexUsage {
       refresh.status = value.status; refresh.finishedAt = new Date(this.now()).toISOString();
       refresh.message = value.status === 'success' ? '已重新读取账号的额度和每日 Token 统计。' : value.status === 'failed' ? '账号接口暂时没有返回可用数据，已保留上次记录。可稍后手动重试。' : value.reason === 'rates' ? '账号返回了部分统计，未返回的额度或明细保留上次记录。' : '额度已更新，每日明细暂未返回，保留上次统计。';
       control.agentSeenAt = refresh.finishedAt; this.persistControl(control);
+      return { ok: true };
+    });
+  }
+  progressRefresh(value) {
+    if (!value || !['limits', 'daily'].includes(value.section)) throw new NotesError('刷新进度格式不正确。', 'format');
+    const snapshot = this.normalize(value.snapshot);
+    return this.storage.transactionSync(() => {
+      const control = this.control(), refresh = control.refresh;
+      if (!refresh || refresh.status !== 'running' || value.id !== refresh.id || value.lease !== refresh.lease) throw new NotesError('刷新请求已失效。', 'edited');
+      this.persistSnapshot(snapshot);
+      refresh.updatedSections = [...new Set([...(refresh.updatedSections || []), value.section])];
+      control.agentSeenAt = new Date(this.now()).toISOString(); this.persistControl(control);
       return { ok: true };
     });
   }

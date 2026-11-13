@@ -47,6 +47,7 @@
 .activity-stat strong { color: #655171; font-size: clamp(1.5rem,2.5vw,2rem); font-weight: 500; letter-spacing: -.04em; }
 .activity-stat small { display: block; margin-top: 10px; color: #968a99; font-size: .67rem; }
 .usage-chart-card { padding: 29px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); }
+.usage-chart-card + .usage-chart-card { margin-top: 24px; }
 .chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .chart-heading h3 { margin: 0; font-size: 1rem; font-weight: 500; }
 .chart-heading p { margin: 9px 0 0; color: var(--muted); font-size: .72rem; line-height: 1.7; }
@@ -74,8 +75,10 @@
 .chart-day-nav button { width: 42px; min-height: 42px; padding: 8px; border: 1px solid #dbcee5; border-radius: 9px; background: var(--paper); color: var(--purple-deep); font: inherit; cursor: pointer; }
 .chart-day-nav button:hover:not(:disabled) { background: var(--lavender); }
 .chart-day-nav button:disabled { cursor: default; opacity: .35; }
-#usage-table-details { margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--line); }
-#usage-table-details summary { width: fit-content; color: var(--purple-deep); font-size: .78rem; cursor: pointer; }
+.chart-coverage { margin: 10px 0 0; color: #8d789e; font-size: .7rem; line-height: 1.7; }
+.week-breakdown { margin-top: 14px; }
+.usage-table-details { margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--line); }
+.usage-table-details summary { width: fit-content; color: var(--purple-deep); font-size: .78rem; cursor: pointer; }
 .usage-table-wrap { max-height: 330px; overflow: auto; margin-top: 20px; }
 .usage-table-wrap table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8rem; }
 .usage-table-wrap th, .usage-table-wrap td { padding: 11px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 400; }
