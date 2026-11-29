@@ -19,6 +19,19 @@
 .room-intro .hero-copy { margin: 18px 0 16px; font-size: 1.15rem; }
 .room-caption, .paper-label { color: #92819d; font-size: .73rem; line-height: 1.6; }
 .room-caption { margin: 0; }
+.practice-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 24px;
+  padding: 14px 18px;
+  border: 1px solid #ded0e5;
+  border-radius: 14px;
+  background: #f4ecf6;
+}
+.practice-entry p { margin: 0; color: var(--purple-deep); font-size: .9rem; line-height: 1.6; overflow-wrap: anywhere; }
+.practice-entry .room-button { flex-shrink: 0; min-height: 44px; }
 .room-workspace { display: grid; grid-template-columns: 238px minmax(0,1fr); gap: 28px; align-items: start; padding-bottom: 76px; }
 .lesson-shelf { position: sticky; top: 112px; min-width: 0; padding: 25px 21px; border: 1px solid #ded3c6; border-radius: 18px; background: #eee5d6; }
 .shelf-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
@@ -33,19 +46,16 @@
 .room-button:hover:not(:disabled) { border-color: #b9a0cb; background: #f0e8f4; }
 .room-button-primary { border-color: var(--purple); background: var(--purple); color: #fff; }
 .room-button-primary:hover:not(:disabled) { background: var(--purple-deep); color: #fff; }
-.lesson-shelf > .room-button { width: 100%; }
 .room-link { min-height: 36px; padding: 5px 0; border: 0; background: transparent; color: var(--purple-deep); font-size: .78rem !important; line-height: 1.6; text-align: left; }
 .room-link:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
-.shelf-note { margin: 30px 0 23px; padding-top: 22px; border-top: 1px solid #dacebf; }
-.shelf-note .paper-label { color: #9a8978; font-size: .67rem; }
-.shelf-note ol { display: grid; gap: 11px; margin: 16px 0 0; padding-left: 17px; color: #8c7e72; font-size: .75rem; line-height: 1.7; }
-.backup-actions { display: flex; justify-content: space-between; gap: 12px; }
-.storage-caption { margin: 13px 0 0; color: #a09183; font-size: .66rem; line-height: 1.8; }
+.lesson-manager { padding-top: 9px; border-top: 1px solid #dacebf; }
+.lesson-manager summary { padding: 8px 0; cursor: pointer; color: var(--purple-deep); font-size: .84rem; }
+.lesson-manager-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; padding-top: 7px; }
+.storage-caption { margin: 10px 0 0; color: #74665b; font-size: .7rem; line-height: 1.8; }
 .room-desk { min-width: 0; }
-.lesson-heading { display: flex; align-items: start; justify-content: space-between; gap: 20px; padding: 2px 0 22px; }
+.lesson-heading { padding: 2px 0 22px; }
 .lesson-heading .paper-label { margin-bottom: 8px; }
 .lesson-heading h2 { margin: 0; font-family: inherit; font-size: clamp(1.4rem,2.5vw,1.9rem); font-weight: 500; letter-spacing: -.025em; line-height: 1.5; overflow-wrap: anywhere; }
-.lesson-heading > .room-link { flex-shrink: 0; margin-top: 20px; }
 #lesson-subtitle { margin: 8px 0 0; color: #9a8d9d; font-size: .73rem; line-height: 1.8; overflow-wrap: anywhere; }
 .lesson-stats { display: grid; grid-template-columns: repeat(3,1fr) 1.6fr; align-items: center; gap: 14px; padding: 20px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .lesson-stats > div:not(.mastery-meter) { display: flex; align-items: baseline; gap: 8px; }
@@ -67,7 +77,7 @@
 .russian-room select { min-width: 0; min-height: 36px; padding: 7px 25px 7px 10px; border: 1px solid #e2d7df; border-radius: 8px; background: #fcfaf5; color: #6f5d7b; font-size: .76rem; }
 .check-label { display: inline-flex; align-items: center; gap: 5px; color: #98899c; font-size: .7rem; }
 .russian-room input[type="checkbox"] { accent-color: var(--purple); }
-.sentence-paper { position: relative; padding: 30px; border: 1px solid #e2d7c9; border-radius: 18px; background: #fffdf7; box-shadow: 0 14px 38px #79603f06; }
+.sentence-paper { position: relative; padding: 30px; border: 1px solid #e2d7c9; border-radius: 18px; background: #fffdf7; box-shadow: 0 14px 38px #79603f06; scroll-margin-top: 108px; }
 .paper-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 23px; border-bottom: 1px solid #ebe2d9; color: #ab9d9e; font-size: .68rem; letter-spacing: .06em; }
 #sentence-number { color: #a38bb5; font-variant-numeric: tabular-nums; }
 .speaker-row { display: flex; align-items: center; gap: 8px; margin-top: 26px; color: #9b82ab; font-size: .76rem; }
@@ -230,14 +240,11 @@
   .room-intro .hero-copy { margin: 10px 0; font-size: 1rem; }
   .room-intro .hero-copy br { display: none; }
   .room-caption { font-size: .67rem; }
+  .practice-entry { flex-direction: column; align-items: stretch; padding: 14px; margin-bottom: 16px; }
   .room-workspace { grid-template-columns: 1fr; gap: 28px; padding-bottom: 50px; }
   .lesson-shelf { position: static; padding: 19px; }
   .shelf-top { margin-bottom: 13px; }
   .lesson-list { grid-auto-flow: column; grid-auto-columns: minmax(180px,1fr); grid-template-columns: none; overflow-x: auto; max-height: 150px; }
-  .lesson-shelf > .room-button { min-height: 39px; }
-  .shelf-note { display: none; }
-  .backup-actions { justify-content: start; gap: 25px; margin-top: 10px; }
-  .storage-caption { margin-top: 5px; }
   .lesson-heading { padding-bottom: 17px; }
   .lesson-heading h2 { font-size: 1.5rem; }
   #lesson-subtitle { font-size: .66rem; }
@@ -247,7 +254,7 @@
   .practice-toolbar { justify-content: start; gap: 13px 18px; margin-top: 18px; }
   .practice-toolbar > .mode-switch { width: 100%; }
   .practice-toolbar .mode-switch button { flex: 1; }
-  .sentence-paper { padding: 22px 18px; }
+  .sentence-paper { padding: 22px 18px; scroll-margin-top: 84px; }
   .russian-sentence { font-size: 1.7rem; line-height: 1.7; }
   .sentence-actions { gap: 10px; }
   .self-rating { align-items: start; }

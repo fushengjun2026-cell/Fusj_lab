@@ -116,6 +116,7 @@ function renderPractice(reset = false) {
   for (const id of ['sentence-paper','sentence-navigation','sentence-map']) $(id).hidden = !current;
   $('sentence-empty').hidden = !!current;
   $('word-from-sentence').disabled = !current;
+  renderPracticeEntry(current);
   if (!current) { $('sentence-map').replaceChildren(); return; }
   sentenceId = current.id;
   const index = queue.findIndex(s => s.id === current.id), originalVisible = mode === 'learn' || hint >= 2;
@@ -147,6 +148,27 @@ function renderPractice(reset = false) {
     button.addEventListener('click', () => moveTo(sentence.id)); return button;
   }));
   updateSpeechButtons();
+}
+function renderPracticeEntry(current) {
+  const item = lesson();
+  const target = current || item.sentences.find(sentence => sentence.id === repo.state.cursors[item.id]) || item.sentences[0];
+  const position = item.sentences.indexOf(target) + 1;
+  $('practice-position').textContent = `《${item.title}》 · 第 ${position} 句`;
+  $('practice-action').textContent = repo.state.cursors[item.id] ? '继续练习' : '开始练习';
+  $('practice-entry').hidden = false;
+}
+function goToPractice() {
+  if ($('reading-panel').hidden) setTab('reading');
+  if (!currentSentence()) {
+    role = 'all';
+    $('role-filter').value = 'all';
+    $('review-only').checked = false;
+    sentenceId = repo.state.cursors[lesson().id] || null;
+    renderPractice(true);
+  }
+  const paper = $('sentence-paper');
+  paper.focus({ preventScroll: true });
+  paper.scrollIntoView({ block: 'start' });
 }
 function renderAll(reset = false) { renderShelf(); renderHeading(); renderPractice(reset); renderFull(); renderVocabulary(); renderStorage(); }
 function moveTo(id) { guarded(() => { save(state => { state.cursors[lesson().id] = id; }); sentenceId = id; renderPractice(true); }); }
@@ -611,6 +633,7 @@ $('backup-file').addEventListener('change', async () => {
   finally { $('backup-file').value = ''; }
 });
 $('mode-learn').addEventListener('click', () => setMode('learn')); $('mode-recite').addEventListener('click', () => setMode('recite'));
+$('continue-practice').addEventListener('click', goToPractice);
 $('role-filter').addEventListener('change', () => { role = $('role-filter').value; renderPractice(true); });
 $('review-only').addEventListener('change', () => renderPractice(true));
 $('show-all-sentences').addEventListener('click', () => { $('review-only').checked = false; role = 'all'; $('role-filter').value = 'all'; renderPractice(true); });
@@ -667,5 +690,13 @@ window.addEventListener('beforeunload', event => { if (lessonDirty || wordDirty)
 window.addEventListener('pagehide', () => { cancelDictation(); stopSpeech(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDictation(); });
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged',loadVoices);
+const tryRecitation = new URLSearchParams(location.search).get('practice') === 'try';
 sentenceId = repo.state.cursors[lesson().id] || null;
+if (tryRecitation) {
+  mode = 'recite';
+  if (!sentenceId && lesson().id === 'classroom-introduction' && lesson().sentences.some(sentence => sentence.id === 'intro-03')) {
+    sentenceId = 'intro-03';
+  }
+}
 renderAll(true); dictationIdle(dictationDefault, 'full'); loadVoices();
+if (tryRecitation) requestAnimationFrame(goToPractice);
