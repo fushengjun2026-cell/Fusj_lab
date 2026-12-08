@@ -110,6 +110,13 @@
   scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
+@supports selector(.vocab-card:has(> .vocab-card-content:focus-visible)) {
+  .vocab-card:has(> .vocab-card-content:focus-visible) {
+    outline: 3px solid #9b7abf;
+    outline-offset: 2px;
+  }
+  .vocab-card-content:focus-visible { outline: none; }
+}
 .vocab-term {
   margin: 0;
   color: #3d294b;
