@@ -93,25 +93,41 @@
 .vocab-panel { padding: 22px; }
 .vocab-card-toolbar { margin-bottom: 14px; }
 .vocab-card {
-  min-height: 222px;
-  padding: clamp(18px, 4vw, 34px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  block-size: 19rem;
+  padding: clamp(16px, 3.4vw, 26px);
   border: 1px solid #e3d7db;
   border-radius: 17px;
   background: linear-gradient(122deg, #f8f0e4, #f4ebf7);
 }
 .vocab-card-meta { color: #6e5c75; font-size: .76rem; }
+.vocab-card-content {
+  display: grid;
+  align-content: safe center;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
 .vocab-term {
-  margin: 19px 0 20px;
+  margin: 0;
   color: #3d294b;
   font-size: clamp(2.05rem, 6vw, 3.45rem);
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 .vocab-term:lang(zh-CN) { font-family: inherit; font-size: clamp(1.66rem, 5vw, 2.75rem); font-weight: 600; }
-.vocab-answer { margin: 0 0 18px; padding: 15px 0 0; border-top: 1px solid #e0d2dd; }
+.vocab-card-content.is-revealed .vocab-term { font-size: clamp(1.4rem, 4.6vw, 2.15rem); }
+.vocab-answer { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e0d2dd; }
 .vocab-answer p { margin: 0 0 5px; line-height: 1.55; }
 .vocab-meaning { color: var(--purple-deep); font-size: 1.18rem; font-weight: 700; }
 .vocab-card-actions { margin-top: 14px; }
+.vocab-keyboard { display: none; margin-top: 12px; }
+.vocab-keyboard kbd { padding: 2px 5px; border: 1px solid #ded0e5; border-radius: 5px; color: var(--purple-deep); font: inherit; }
+@media (hover: hover) and (pointer: fine) {
+  .vocab-keyboard { display: block; }
+}
 .vocab-empty { padding: 32px 0; text-align: center; }
 .vocab-empty h2, .vocab-panel-heading h2 { margin: 0 0 7px; font-family: inherit; font-size: 1.3rem; font-weight: 700; }
 .vocab-empty p { color: var(--muted); }
@@ -143,7 +159,6 @@
   .vocab-modes button { flex: 1; padding-inline: 8px; }
   .vocab-toolbar .vocab-field { width: 100%; }
   .vocab-toolbar select { flex: 1; }
-  .vocab-card { min-height: 198px; }
   .vocab-card-actions > div { width: 100%; }
   .vocab-card-actions button { flex: 1; }
   .vocab-list { grid-template-columns: minmax(0, 1fr); }

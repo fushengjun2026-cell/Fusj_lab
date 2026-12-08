@@ -132,6 +132,9 @@ function renderCard() {
   $('card-status').textContent = statusLabel[progress.get(word.id)] || '未标记';
   $('card-example').textContent = word.ex;
   $('card-example-cn').textContent = word.cn;
+  const content = $('card-content');
+  content.classList.toggle('is-revealed', revealed);
+  content.scrollTop = 0;
   $('card-answer').hidden = !revealed;
   $('reveal-card').setAttribute('aria-expanded', String(revealed));
   $('reveal-card').textContent = revealed ? '收起答案' : '显示答案';
@@ -168,6 +171,30 @@ function rateCard(mark) {
   updateDeck(next.id);
   sayStatus(`${word.en} · ${statusLabel[mark]}`);
   $(deck.length ? 'reveal-card' : 'back-to-sprint').focus({ preventScroll: true });
+}
+
+function toggleCard() {
+  if (!deck.length) return;
+  revealed = !revealed;
+  renderCard();
+}
+
+function handleCardShortcut(event) {
+  if (mode !== 'cards' || !deck.length || event.defaultPrevented || event.repeat || event.isComposing) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest('input, select, textarea, [contenteditable]')) return;
+  if (target !== document.body && !$('study-app').contains(target)) return;
+  if (event.key === ' ' && target.closest('a, button')) return;
+
+  if (event.key === ' ' || event.key.toLowerCase() === 'f') {
+    event.preventDefault();
+    toggleCard();
+  } else if (revealed && (event.key === '1' || event.key === '2')) {
+    event.preventDefault();
+    rateCard(event.key === '1' ? 'review' : 'known');
+  }
 }
 
 function element(tag, className = '', text = '') {
@@ -323,7 +350,7 @@ $('word-scope').addEventListener('change', changeScope);
 $('word-search').addEventListener('input', renderList);
 $('card-direction').addEventListener('change', () => goToCard(cardIndex));
 $('listen-card').addEventListener('click', () => speakWord(deck[cardIndex]));
-$('reveal-card').addEventListener('click', () => { revealed = !revealed; renderCard(); });
+$('reveal-card').addEventListener('click', toggleCard);
 $('rate-review').addEventListener('click', () => rateCard('review'));
 $('rate-known').addEventListener('click', () => rateCard('known'));
 $('previous-card').addEventListener('click', () => goToCard((cardIndex + deck.length - 1) % deck.length));
@@ -344,6 +371,7 @@ $('end-quiz').addEventListener('click', () => {
   $($('start-quiz').disabled ? 'word-scope' : 'start-quiz').focus();
 });
 window.addEventListener('pagehide', stopAudio);
+document.addEventListener('keydown', handleCardShortcut);
 renderCounts();
 changeScope();
 $('study-app').hidden = false;
