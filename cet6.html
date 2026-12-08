@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="六级词汇复习，按冲刺重点翻卡、听英文发音和填写释义。">
+  <title>六级词汇复习 | Fushengjun</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="css/site.css?v=8">
+  <link rel="stylesheet" href="css/cet6.css?v=1">
+</head>
+<body data-page="lab" class="vocab-page">
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="Fushengjun 首页"><img src="logo.svg" alt=""></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation">Menu</button>
+    <nav id="primary-navigation" class="nav-links" aria-label="网站导航">
+      <a data-nav="about" href="about.html">About</a>
+      <a data-nav="note" href="note.html">Note</a>
+      <a data-nav="projects" href="projects.html">Projects</a>
+      <a data-nav="lab" href="lab.html">Lab</a>
+      <a data-nav="contact" href="contact.html">Contact</a>
+    </nav>
+  </header>
+  <main class="section vocab-main">
+    <header class="vocab-hero">
+      <div>
+        <p class="eyebrow"><a href="lab.html">Lab</a> / CET-6</p>
+        <h1>六级<span>词汇复习</span></h1>
+        <p class="vocab-intro">从听力和阅读里整理出来的词。先练会影响答题的，再做一组小测。</p>
+      </div>
+      <dl class="vocab-stats" aria-label="词库进度">
+        <div><dt>词库</dt><dd id="stat-total">—</dd></div>
+        <div><dt>已掌握</dt><dd id="stat-known">—</dd></div>
+        <div><dt>待复习</dt><dd id="stat-review">—</dd></div>
+      </dl>
+    </header>
+    <noscript><p>请开启 JavaScript 使用翻卡、填空和进度保存。</p></noscript>
+    <div id="study-app" class="vocab-desk" hidden>
+      <div class="vocab-toolbar">
+        <div class="vocab-modes" role="group" aria-label="复习方式">
+          <button type="button" data-study-mode="cards" aria-pressed="true" aria-controls="cards-panel">翻卡</button>
+          <button type="button" data-study-mode="quiz" aria-pressed="false" aria-controls="quiz-panel">填空自测</button>
+          <button type="button" data-study-mode="list" aria-pressed="false" aria-controls="list-panel">词表</button>
+        </div>
+        <label class="vocab-field" for="word-scope">范围 <select id="word-scope"></select></label>
+      </div>
+
+      <section id="cards-panel" class="vocab-panel" aria-label="随机和逐张翻卡">
+        <div class="vocab-card-toolbar">
+          <p id="card-position" class="vocab-muted" aria-live="polite"></p>
+          <div class="vocab-inline">
+            <label class="vocab-field" for="card-direction">方式
+              <select id="card-direction">
+                <option value="en">英 → 中</option>
+                <option value="zh">中 → 英</option>
+                <option value="audio" id="audio-direction">听音 → 中文</option>
+              </select>
+            </label>
+            <button id="shuffle-cards" class="vocab-button" type="button">打乱</button>
+          </div>
+        </div>
+        <div id="card-empty" class="vocab-empty" hidden>
+          <h2>这个范围暂时没有词</h2>
+          <p>可以切回「冲刺重点」继续练习。</p>
+          <button id="back-to-sprint" class="vocab-button" type="button">练冲刺重点</button>
+        </div>
+        <div id="card-stage">
+          <article class="vocab-card" aria-labelledby="card-front">
+            <div class="vocab-card-meta"><span id="card-group"></span><span id="card-status"></span></div>
+            <h2 id="card-front" class="vocab-term" lang="en"></h2>
+            <div id="card-answer" class="vocab-answer" hidden>
+              <p id="card-meaning" class="vocab-meaning"></p>
+              <p id="card-example" lang="en"></p>
+              <p id="card-example-cn" class="vocab-muted"></p>
+            </div>
+            <div class="vocab-inline">
+              <button id="listen-card" class="vocab-button" type="button">朗读 <span aria-hidden="true">▷</span></button>
+              <button id="reveal-card" class="vocab-button vocab-primary" type="button" aria-expanded="false" aria-controls="card-answer">显示答案</button>
+            </div>
+          </article>
+          <div class="vocab-card-actions">
+            <div class="vocab-inline" aria-label="标记掌握情况" role="group">
+              <button id="rate-review" class="vocab-button vocab-review" type="button" disabled>还需复习</button>
+              <button id="rate-known" class="vocab-button vocab-primary" type="button" disabled>记住了 ✓</button>
+            </div>
+            <div class="vocab-inline" aria-label="切换词卡" role="group">
+              <button id="previous-card" class="vocab-button" type="button">← 上一词</button>
+              <button id="next-card" class="vocab-button" type="button">下一词 →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="quiz-panel" class="vocab-panel" aria-labelledby="quiz-heading" hidden>
+        <div class="vocab-panel-heading">
+          <div>
+            <h2 id="quiz-heading">填中文释义</h2>
+            <p class="vocab-muted">想不起可以留空。提交后可以核对并修正判断。</p>
+          </div>
+          <div class="vocab-inline">
+            <label class="vocab-field" for="quiz-size">题量
+              <select id="quiz-size"><option value="5">5 题</option><option value="10" selected>10 题</option><option value="20">20 题</option></select>
+            </label>
+            <button id="start-quiz" class="vocab-button vocab-primary" type="button">开始自测</button>
+          </div>
+        </div>
+        <p id="quiz-instructions" class="vocab-muted">按所选范围随机出题。</p>
+        <form id="quiz-form" hidden>
+          <ol id="quiz-questions" class="vocab-questions"></ol>
+          <p id="quiz-score" class="vocab-score" role="status" tabindex="-1" hidden></p>
+          <div class="vocab-inline">
+            <button id="grade-quiz" class="vocab-button vocab-primary" type="submit">提交并对照</button>
+            <button id="retry-quiz" class="vocab-button" type="button" hidden>复测本组错词</button>
+            <button id="end-quiz" class="vocab-button" type="button">结束本组</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="list-panel" class="vocab-panel" aria-labelledby="list-heading" hidden>
+        <div class="vocab-panel-heading">
+          <div><h2 id="list-heading">词表</h2><p id="list-count" class="vocab-muted" aria-live="polite"></p></div>
+          <label class="vocab-field"><span class="vocab-sr-only">搜索词汇</span><input id="word-search" type="search" placeholder="搜索英文或中文"></label>
+        </div>
+        <ul id="word-list" class="vocab-list"></ul>
+      </section>
+      <p id="study-message" class="vocab-message" role="status" hidden></p>
+      <p id="storage-note" class="vocab-muted vocab-storage">掌握情况保存在当前浏览器。</p>
+    </div>
+  </main>
+  <footer class="site-footer"><span>© 2026 Fushengjun</span><a href="lab.html">返回 Lab ↗</a></footer>
+  <script src="js/site.js?v=4"></script>
+  <script type="module" src="js/cet6.js?v=1"></script>
+</body>
+</html>
